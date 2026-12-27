@@ -5,9 +5,22 @@ export interface User {
   avatar?: string;
 }
 
+export type SectionType =
+  | 'contact'
+  | 'summary'
+  | 'experience'
+  | 'education'
+  | 'skills'
+  | 'projects'
+  | 'certifications'
+  | 'languages'
+  | 'hobbies';
+
+export type TemplateId = 'minimal' | 'modern' | 'creative' | 'executive';
+
 export interface CVSection {
   id: string;
-  type: 'contact' | 'summary' | 'experience' | 'education' | 'skills' | 'projects' | 'certifications' | 'languages' | 'hobbies';
+  type: SectionType;
   title: string;
   visible: boolean;
   order: number;
@@ -31,10 +44,12 @@ export interface ThemeSettings {
 }
 
 export interface Template {
-  id: string;
+  id: TemplateId;
   name: string;
+  description: string;
   previewImage: string;
-  category: 'minimal' | 'modern' | 'creative';
+  category: TemplateId;
+  accent: string;
 }
 
 export interface ExperienceItem {
@@ -69,6 +84,21 @@ export interface ProjectItem {
   github?: string;
   startDate: string;
   endDate: string;
+}
+
+export interface CertificationItem {
+  id: string;
+  name: string;
+  issuer: string;
+  issueDate: string;
+  credentialId?: string;
+  url?: string;
+}
+
+export interface LanguageItem {
+  id: string;
+  name: string;
+  level: string;
 }
 
 export interface ContactInfo {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import type { User } from '../types';
 
 interface AuthContextType {
@@ -6,10 +6,20 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
   register: (name: string, email: string, password: string) => Promise<boolean>;
+  loginDemo: () => void;
   isAuthenticated: boolean;
 }
 
+interface StoredAccount {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+}
+
 const AuthContext = createContext<AuthContextType | null>(null);
+const USER_KEY = 'cv-builder-user';
+const ACCOUNTS_KEY = 'cv-builder-accounts';
 
 export function useAuth() {
   const context = useContext(AuthContext);
@@ -19,56 +29,94 @@ export function useAuth() {
   return context;
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+function readAccounts(): StoredAccount[] {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    return raw ? (JSON.parse(raw) as StoredAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
 
-  useEffect(() => {
-    // Check for existing session on mount
-    const savedUser = localStorage.getItem('cv-builder-user');
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch (error) {
-        localStorage.removeItem('cv-builder-user');
-      }
+function writeAccounts(accounts: StoredAccount[]) {
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function persistUser(user: User | null) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_KEY);
     }
-  }, []);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const savedUser = localStorage.getItem(USER_KEY);
+      return savedUser ? (JSON.parse(savedUser) as User) : null;
+    } catch {
+      localStorage.removeItem(USER_KEY);
+      return null;
+    }
+  });
 
   const login = async (email: string, password: string): Promise<boolean> => {
-    // Mock login - replace with actual API call
-    if (email && password) {
-      const mockUser: User = {
-        id: '1',
-        name: email.split('@')[0],
-        email,
-        avatar: `https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=32&h=32&fit=crop&crop=face`
-      };
-      setUser(mockUser);
-      localStorage.setItem('cv-builder-user', JSON.stringify(mockUser));
-      return true;
+    const normalizedEmail = email.trim().toLowerCase();
+    const account = readAccounts().find((a) => a.email === normalizedEmail);
+    if (!account || account.password !== password) {
+      return false;
     }
-    return false;
+    const nextUser: User = { id: account.id, name: account.name, email: account.email };
+    setUser(nextUser);
+    persistUser(nextUser);
+    return true;
   };
 
   const register = async (name: string, email: string, password: string): Promise<boolean> => {
-    // Mock register - replace with actual API call
-    if (name && email && password) {
-      const mockUser: User = {
-        id: Date.now().toString(),
-        name,
-        email,
-        avatar: `https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=32&h=32&fit=crop&crop=face`
-      };
-      setUser(mockUser);
-      localStorage.setItem('cv-builder-user', JSON.stringify(mockUser));
-      return true;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!name.trim() || !normalizedEmail || !password) return false;
+
+    const accounts = readAccounts();
+    if (accounts.some((a) => a.email === normalizedEmail)) {
+      return false;
     }
-    return false;
+
+    const account: StoredAccount = {
+      id: Date.now().toString(),
+      name: name.trim(),
+      email: normalizedEmail,
+      password,
+    };
+    writeAccounts([...accounts, account]);
+
+    const nextUser: User = { id: account.id, name: account.name, email: account.email };
+    setUser(nextUser);
+    persistUser(nextUser);
+    return true;
+  };
+
+  const loginDemo = () => {
+    const demoUser: User = {
+      id: 'demo',
+      name: 'Demo User',
+      email: 'demo@example.com',
+    };
+    setUser(demoUser);
+    persistUser(demoUser);
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('cv-builder-user');
+    persistUser(null);
   };
 
   return (
@@ -78,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         register,
+        loginDemo,
         isAuthenticated: !!user,
       }}
     >

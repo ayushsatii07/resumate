@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../ui/Button';
 
@@ -22,8 +22,8 @@ interface LoginFormProps {
 export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
-  
+  const { login, loginDemo } = useAuth();
+
   const {
     register,
     handleSubmit,
@@ -40,25 +40,32 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
       if (success) {
         onSuccess?.();
       } else {
-        setError('root', { message: 'Invalid email or password' });
+        setError('root', {
+          message: 'Email or password is not correct. New here? Create an account or try the demo.',
+        });
       }
-    } catch (error) {
+    } catch {
       setError('root', { message: 'An error occurred. Please try again.' });
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleDemo = () => {
+    loginDemo();
+    onSuccess?.();
+  };
+
   return (
     <motion.form
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
       onSubmit={handleSubmit(onSubmit)}
     >
       <div className="text-center">
-        <h2 className="text-3xl font-bold text-gray-100 mb-2">Welcome Back</h2>
-        <p className="text-gray-400">Sign in to your account to continue</p>
+        <h2 className="text-2xl font-bold text-gray-100 mb-1">Welcome back</h2>
+        <p className="text-sm text-gray-400">Sign in to continue with your resumes</p>
       </div>
 
       {errors.root && (
@@ -74,13 +81,11 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
             {...register('email')}
             type="email"
             placeholder="Email address"
-            className={`w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 ${
+            className={`w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all duration-200 ${
               errors.email ? 'border-red-500' : ''
             }`}
           />
-          {errors.email && (
-            <p className="mt-1 text-sm text-red-400">{errors.email.message}</p>
-          )}
+          {errors.email && <p className="mt-1 text-sm text-red-400">{errors.email.message}</p>}
         </div>
 
         <div className="relative">
@@ -89,7 +94,7 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
             {...register('password')}
             type={showPassword ? 'text' : 'password'}
             placeholder="Password"
-            className={`w-full pl-10 pr-12 py-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 ${
+            className={`w-full pl-10 pr-12 py-3 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all duration-200 ${
               errors.password ? 'border-red-500' : ''
             }`}
           />
@@ -97,30 +102,39 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
           </button>
-          {errors.password && (
-            <p className="mt-1 text-sm text-red-400">{errors.password.message}</p>
-          )}
+          {errors.password && <p className="mt-1 text-sm text-red-400">{errors.password.message}</p>}
         </div>
       </div>
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={isLoading}
-      >
+      <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? 'Signing in...' : 'Sign In'}
       </Button>
 
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-gray-700" />
+        </div>
+        <div className="relative flex justify-center text-xs">
+          <span className="bg-gray-800 px-2 text-gray-500">or</span>
+        </div>
+      </div>
+
+      <Button type="button" variant="secondary" className="w-full" onClick={handleDemo}>
+        <User className="w-4 h-4 mr-2 text-brand-400" />
+        Continue with demo account
+      </Button>
+
       <div className="text-center">
-        <p className="text-gray-400">
+        <p className="text-gray-400 text-sm">
           Don't have an account?{' '}
           <button
             type="button"
             onClick={onSwitchToRegister}
-            className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
+            className="text-brand-400 hover:text-brand-300 font-medium transition-colors"
           >
             Sign up
           </button>

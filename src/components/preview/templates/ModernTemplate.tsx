@@ -1,161 +1,242 @@
-import React from 'react';
 import type { CVData } from '../../../types';
+import { getThemeMetrics } from '../../../utils/theme';
+import {
+  ExtraSectionBody,
+  dateRange,
+  formatMonth,
+  getSection,
+  getVisibleSections,
+} from './shared';
 
 interface ModernTemplateProps {
   cv: CVData;
 }
 
 export function ModernTemplate({ cv }: ModernTemplateProps) {
-  const contactSection = cv.sections.find(s => s.type === 'contact');
-  const summarySection = cv.sections.find(s => s.type === 'summary');
-  const experienceSection = cv.sections.find(s => s.type === 'experience');
-  const educationSection = cv.sections.find(s => s.type === 'education');
-  const skillsSection = cv.sections.find(s => s.type === 'skills');
+  const metrics = getThemeMetrics(cv.themeSettings);
+  const accent = cv.themeSettings.accentColor;
+  const contactSection = getSection(cv, 'contact');
+  const contact = contactSection?.data || {};
+  const visibleSections = getVisibleSections(cv);
 
-  const visibleSections = cv.sections
-    .filter(section => section.visible)
-    .sort((a, b) => a.order - b.order);
+  const sidebarTypes = ['skills', 'languages', 'certifications'];
+  const sidebarSections = visibleSections.filter((s) => sidebarTypes.includes(s.type));
+  const mainSections = visibleSections.filter((s) => !sidebarTypes.includes(s.type));
 
   return (
-    <div className="w-full h-full flex bg-white text-gray-900">
+    <div
+      className="w-full min-h-[1123px] flex bg-white text-[#111827]"
+      style={{
+        fontSize: metrics.base,
+        lineHeight: metrics.lineHeight,
+        fontFamily: "'Public Sans', Arial, Helvetica, sans-serif",
+      }}
+    >
       {/* Sidebar */}
-      <div 
-        className="w-1/3 p-6 text-white"
-        style={{ backgroundColor: cv.themeSettings.accentColor }}
+      <aside
+        style={{
+          width: '34%',
+          backgroundColor: accent,
+          color: '#ffffff',
+          padding: metrics.padding * 0.75,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: metrics.gap,
+        }}
       >
-        {/* Profile */}
         {contactSection?.visible && (
-          <div className="mb-8">
-            <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mb-4 mx-auto">
-              <span className="text-2xl font-bold">
-                {contactSection.data.fullName?.charAt(0) || 'U'}
-              </span>
+          <div>
+            <div
+              style={{
+                width: 88,
+                height: 88,
+                borderRadius: '50%',
+                backgroundColor: 'rgba(0,0,0,0.18)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: metrics.h1 * 0.8,
+                fontWeight: 700,
+                margin: '0 auto',
+                marginBottom: metrics.gapSm,
+              }}
+            >
+              {contact.fullName?.charAt(0)?.toUpperCase() || 'U'}
             </div>
-            <h1 className="text-2xl font-bold text-center mb-4">
-              {contactSection.data.fullName || 'Your Name'}
+            <h1 style={{ fontSize: metrics.h1 * 0.85, fontWeight: 700, textAlign: 'center', lineHeight: 1.15 }}>
+              {contact.fullName || 'Your Name'}
             </h1>
-          </div>
-        )}
-
-        {/* Contact Info */}
-        {contactSection?.visible && (
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-3 uppercase tracking-wide">Contact</h2>
-            <div className="space-y-2 text-sm">
-              {contactSection.data.email && (
-                <p className="break-words">{contactSection.data.email}</p>
-              )}
-              {contactSection.data.phone && <p>{contactSection.data.phone}</p>}
-              {contactSection.data.location && <p>{contactSection.data.location}</p>}
-              {contactSection.data.website && (
-                <p className="break-words">{contactSection.data.website}</p>
-              )}
+            <div
+              style={{
+                marginTop: metrics.gapSm,
+                fontSize: metrics.small,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                wordBreak: 'break-word',
+              }}
+            >
+              {contact.email && <span>{contact.email}</span>}
+              {contact.phone && <span>{contact.phone}</span>}
+              {contact.location && <span>{contact.location}</span>}
+              {contact.website && <span>{contact.website}</span>}
+              {contact.linkedin && <span>{contact.linkedin}</span>}
+              {contact.github && <span>{contact.github}</span>}
             </div>
           </div>
         )}
 
-        {/* Skills */}
-        {skillsSection?.visible && (
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-3 uppercase tracking-wide">Skills</h2>
-            <div className="space-y-2">
-              {skillsSection.data.items?.map((skill: string, index: number) => (
-                <div key={index} className="text-sm">
-                  <p className="mb-1">{skill}</p>
-                  <div className="w-full bg-white/20 rounded-full h-2">
-                    <div className="bg-white h-2 rounded-full" style={{ width: '85%' }}></div>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {sidebarSections.map((section) => (
+          <div key={section.id}>
+            <h2
+              style={{
+                fontSize: metrics.h2,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                marginBottom: metrics.gapSm,
+                borderBottom: '1px solid rgba(255,255,255,0.3)',
+                paddingBottom: 4,
+              }}
+            >
+              {section.title}
+            </h2>
+
+            {section.type === 'skills' && (
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                {section.data.items?.map((skill: string, index: number) => (
+                  <li
+                    key={index}
+                    style={{
+                      fontSize: metrics.small,
+                      lineHeight: 1.4,
+                      color: '#ffffff',
+                      padding: '5px 0',
+                      borderBottom:
+                        index < section.data.items.length - 1
+                          ? '1px solid rgba(255,255,255,0.16)'
+                          : 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 4,
+                        height: 4,
+                        borderRadius: '50%',
+                        backgroundColor: 'rgba(255,255,255,0.75)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{skill}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {section.type !== 'skills' && (
+              <ExtraSectionBody section={section} accent="#ffffff" metrics={metrics} dark />
+            )}
           </div>
-        )}
-      </div>
+        ))}
+      </aside>
 
-      {/* Main Content */}
-      <div className="w-2/3 p-8">
-        {/* Summary */}
-        {summarySection?.visible && (
-          <section className="mb-8">
-            <h2 
-              className="text-2xl font-bold mb-4"
-              style={{ color: cv.themeSettings.accentColor }}
+      {/* Main content */}
+      <main
+        style={{
+          width: '66%',
+          padding: metrics.padding,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: metrics.gap,
+        }}
+      >
+        {mainSections.map((section) => (
+          <section key={section.id}>
+            <h2
+              style={{
+                fontSize: metrics.h2,
+                fontWeight: 700,
+                color: accent,
+                marginBottom: metrics.gapSm,
+              }}
             >
-              {summarySection.title}
+              {section.title}
             </h2>
-            <p className="text-gray-700 leading-relaxed">
-              {summarySection.data.content}
-            </p>
-          </section>
-        )}
 
-        {/* Experience */}
-        {experienceSection?.visible && (
-          <section className="mb-8">
-            <h2 
-              className="text-2xl font-bold mb-4"
-              style={{ color: cv.themeSettings.accentColor }}
-            >
-              {experienceSection.title}
-            </h2>
-            <div className="space-y-6">
-              {experienceSection.data.items?.map((item: any, index: number) => (
-                <div key={index} className="relative pl-6">
-                  <div 
-                    className="absolute left-0 top-2 w-3 h-3 rounded-full"
-                    style={{ backgroundColor: cv.themeSettings.accentColor }}
-                  ></div>
-                  {index < experienceSection.data.items.length - 1 && (
-                    <div 
-                      className="absolute left-1.5 top-6 w-0.5 h-16"
-                      style={{ backgroundColor: cv.themeSettings.accentColor + '40' }}
-                    ></div>
-                  )}
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900">{item.position}</h3>
-                    <p className="text-gray-600 font-medium">{item.company}</p>
-                    <p className="text-sm text-gray-500 mb-2">
-                      {item.startDate} - {item.current ? 'Present' : item.endDate} • {item.location}
-                    </p>
+            {section.type === 'summary' && (
+              <p style={{ color: '#374151' }}>{section.data.content}</p>
+            )}
+
+            {section.type === 'experience' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: metrics.gapSm * 1.4 }}>
+                {section.data.items?.map((item: any, index: number) => (
+                  <div key={item.id || index} style={{ position: 'relative', paddingLeft: 18 }}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 6,
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        backgroundColor: accent,
+                      }}
+                    />
+                    <div style={{ fontWeight: 600, fontSize: metrics.h3 }}>{item.position}</div>
+                    <div style={{ color: '#4b5563', fontWeight: 500 }}>{item.company}</div>
+                    <div style={{ fontSize: metrics.small, color: '#6b7280', marginBottom: 3 }}>
+                      {[dateRange(item), item.location].filter(Boolean).join(' • ')}
+                    </div>
                     {item.description && (
-                      <p className="text-gray-700 text-sm leading-relaxed">
+                      <p style={{ fontSize: metrics.small, color: '#374151', whiteSpace: 'pre-line' }}>
                         {item.description}
                       </p>
                     )}
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+                ))}
+              </div>
+            )}
 
-        {/* Education */}
-        {educationSection?.visible && (
-          <section className="mb-8">
-            <h2 
-              className="text-2xl font-bold mb-4"
-              style={{ color: cv.themeSettings.accentColor }}
-            >
-              {educationSection.title}
-            </h2>
-            <div className="space-y-4">
-              {educationSection.data.items?.map((item: any, index: number) => (
-                <div key={index}>
-                  <h3 className="text-lg font-semibold text-gray-900">{item.degree}</h3>
-                  <p className="text-gray-600">{item.institution}</p>
-                  <p className="text-sm text-gray-500">
-                    {item.startDate} - {item.endDate}
-                    {item.gpa && ` • GPA: ${item.gpa}`}
-                  </p>
-                  {item.description && (
-                    <p className="text-gray-700 text-sm mt-1">{item.description}</p>
-                  )}
-                </div>
-              ))}
-            </div>
+            {section.type === 'education' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: metrics.gapSm }}>
+                {section.data.items?.map((item: any, index: number) => (
+                  <div key={item.id || index}>
+                    <div style={{ fontWeight: 600, fontSize: metrics.h3 }}>
+                      {item.degree}
+                      {item.field ? ` in ${item.field}` : ''}
+                    </div>
+                    <div style={{ color: '#4b5563' }}>{item.institution}</div>
+                    <div style={{ fontSize: metrics.small, color: '#6b7280' }}>
+                      {formatMonth(item.startDate)}
+                      {item.endDate ? ` – ${formatMonth(item.endDate)}` : ''}
+                      {item.gpa ? ` • GPA: ${item.gpa}` : ''}
+                    </div>
+                    {item.description && (
+                      <p style={{ fontSize: metrics.small, color: '#374151', marginTop: 2 }}>{item.description}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {['projects', 'hobbies'].includes(section.type) && (
+              <ExtraSectionBody section={section} accent={accent} metrics={metrics} />
+            )}
           </section>
-        )}
-      </div>
+        ))}
+      </main>
     </div>
   );
 }

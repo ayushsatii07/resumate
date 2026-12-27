@@ -1,5 +1,7 @@
 import type { CVData } from '../types';
 
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
 interface AIResponse {
   content: string;
 }
@@ -9,15 +11,16 @@ class AIService {
   private baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
 
   constructor() {
-    // Try to get API key from localStorage or environment
-    this.apiKey = localStorage.getItem('gemini_api_key') || 
-                  import.meta.env.VITE_GEMINI_API_KEY || 
-                  'AIzaSyDfj2WV6_oYf-HIveO6tYAT8U4dtrUPIV0';
+    this.apiKey = localStorage.getItem('gemini_api_key') || import.meta.env.VITE_GEMINI_API_KEY || null;
   }
 
   setApiKey(apiKey: string) {
-    this.apiKey = apiKey;
-    localStorage.setItem('gemini_api_key', apiKey);
+    this.apiKey = apiKey.trim() || null;
+    if (this.apiKey) {
+      localStorage.setItem('gemini_api_key', this.apiKey);
+    } else {
+      localStorage.removeItem('gemini_api_key');
+    }
   }
 
   getApiKey(): string | null {
@@ -28,75 +31,62 @@ class AIService {
     return !!this.apiKey;
   }
 
+  async validateApiKey(key: string): Promise<boolean> {
+    const response = await fetch(`${this.baseUrl}/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key.trim(),
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Reply with OK' }] }],
+        generationConfig: { maxOutputTokens: 8, temperature: 0 },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || 'Invalid API key');
+    }
+    return true;
+  }
+
   private async makeRequest(prompt: string): Promise<AIResponse> {
     if (!this.apiKey) {
-      throw new Error('Gemini API key not configured. Please add your API key in settings.');
+      throw new Error('Gemini API key not configured. Add your key on the assistant page.');
     }
 
-    try {
-      const response = await fetch(
-        `${this.baseUrl}/models/gemini-2.0-flash-exp:generateContent`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': this.apiKey,
-          },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{
-                text: prompt
-              }]
-            }],
-            generationConfig: {
-              temperature: 0.7,
-              maxOutputTokens: 2048,
-            },
-            safetySettings: [
-              {
-                category: "HARM_CATEGORY_HARASSMENT",
-                threshold: "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_HATE_SPEECH",
-                threshold: "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-                threshold: "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-                threshold: "BLOCK_MEDIUM_AND_ABOVE"
-              }
-            ]
-          }),
-        }
-      );
+    const response = await fetch(`${this.baseUrl}/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': this.apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.5,
+          maxOutputTokens: 600,
+        },
+      }),
+    });
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Gemini API Error:', errorData);
-        throw new Error(
-          errorData.error?.message || 
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(
+        errorData.error?.message ||
           `API request failed with status ${response.status}: ${errorData.error?.status || 'Unknown error'}`
-        );
-      }
-
-      const data = await response.json();
-      console.log('Gemini Response:', data);
-      
-      if (!data.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
-        throw new Error('Invalid response format from Gemini API');
-      }
-      
-      return {
-        content: data.candidates[0].content.parts[0].text,
-      };
-    } catch (error: any) {
-      console.error('Request Error:', error);
-      throw new Error(error.message || 'Failed to communicate with Gemini API');
+      );
     }
+
+    const data = await response.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (!text) {
+      throw new Error('Invalid response format from Gemini API');
+    }
+
+    return { content: text };
   }
 
   private formatCVData(cvData: CVData | null): string {
@@ -105,15 +95,15 @@ class AIService {
     }
 
     let formatted = `CV Title: ${cvData.title}\n\n`;
-    
-    cvData.sections.forEach(section => {
+
+    cvData.sections.forEach((section) => {
       if (!section.visible) return;
-      
+
       formatted += `${section.title}:\n`;
-      
+
       switch (section.type) {
-        case 'contact':
-          const contact = section.data;
+        case 'contact': {
+          const contact = section.data || {};
           formatted += `- Name: ${contact.fullName || 'Not provided'}\n`;
           formatted += `- Email: ${contact.email || 'Not provided'}\n`;
           formatted += `- Phone: ${contact.phone || 'Not provided'}\n`;
@@ -122,13 +112,12 @@ class AIService {
           if (contact.linkedin) formatted += `- LinkedIn: ${contact.linkedin}\n`;
           if (contact.github) formatted += `- GitHub: ${contact.github}\n`;
           break;
-          
+        }
         case 'summary':
-          formatted += `${section.data.content || 'No summary provided'}\n`;
+          formatted += `${section.data?.content || 'No summary provided'}\n`;
           break;
-          
         case 'experience':
-          if (section.data.items && section.data.items.length > 0) {
+          if (section.data?.items?.length) {
             section.data.items.forEach((item: any) => {
               formatted += `- ${item.position} at ${item.company}\n`;
               formatted += `  Location: ${item.location}\n`;
@@ -139,9 +128,8 @@ class AIService {
             formatted += 'No experience entries\n';
           }
           break;
-          
         case 'education':
-          if (section.data.items && section.data.items.length > 0) {
+          if (section.data?.items?.length) {
             section.data.items.forEach((item: any) => {
               formatted += `- ${item.degree} in ${item.field}\n`;
               formatted += `  Institution: ${item.institution}\n`;
@@ -154,84 +142,94 @@ class AIService {
             formatted += 'No education entries\n';
           }
           break;
-          
         case 'skills':
-          if (section.data.items && section.data.items.length > 0) {
-            formatted += section.data.items.join(', ') + '\n';
-          } else {
-            formatted += 'No skills listed\n';
-          }
+          formatted += section.data?.items?.length
+            ? section.data.items.join(', ') + '\n'
+            : 'No skills listed\n';
           break;
-          
+        case 'projects':
+          section.data?.items?.forEach((item: any) => {
+            formatted += `- ${item.name}: ${item.description}\n`;
+            if (item.technologies?.length) formatted += `  Tech: ${item.technologies.join(', ')}\n`;
+            formatted += '\n';
+          });
+          break;
+        case 'certifications':
+          section.data?.items?.forEach((item: any) => {
+            formatted += `- ${item.name} (${item.issuer}, ${item.issueDate})\n`;
+          });
+          break;
+        case 'languages':
+          section.data?.items?.forEach((item: any) => {
+            formatted += `- ${item.name}: ${item.level}\n`;
+          });
+          break;
         default:
           formatted += JSON.stringify(section.data, null, 2) + '\n';
       }
-      
+
       formatted += '\n';
     });
-    
+
     return formatted;
   }
 
   async generateResponse(userMessage: string, cvData: CVData | null): Promise<string> {
-    const systemPrompt = `You are an expert CV/resume assistant. You help users improve their resumes, write cover letters, prepare for interviews, and provide career advice. 
+    const systemPrompt = `You are a concise, accurate CV/resume assistant.
 
-When responding:
-- Be professional, helpful, and encouraging
-- Provide specific, actionable advice
-- Use proper formatting with bullet points and clear structure
-- Focus on CV/resume best practices
-- Be concise but comprehensive
-- If asked about specific CV sections, provide detailed guidance
+Rules:
+- Start directly with the answer. No greetings, flattery, or filler intros.
+- Be short and scannable: target 3–5 tight bullet points (1 sentence each), roughly 70–140 words total. Only write longer if the user explicitly asks for a full cover letter or detailed rewrite.
+- Give specific, accurate advice grounded strictly in the provided CV. Do not invent facts or metrics.
+- Plain text only: no markdown formatting (no **, ##, tables, or code fences).
 
-The user's current CV data is provided below for context. Use this information to give personalized advice.`;
+The user's current CV data is provided below for context.`;
 
     const cvContext = this.formatCVData(cvData);
-    
-    const fullPrompt = `${systemPrompt}\n\nHere is my current CV data:\n\n${cvContext}\n\nUser question: ${userMessage}\n\nPlease provide helpful advice:`;
+    const fullPrompt = `${systemPrompt}\n\nCV data:\n${cvContext}\n\nQuestion: ${userMessage}\n\nConcise answer:`;
 
-    try {
-      const response = await this.makeRequest(fullPrompt);
-      return response.content;
-    } catch (error) {
-      console.error('AI Service Error:', error);
-      throw error;
-    }
+    const response = await this.makeRequest(fullPrompt);
+    return response.content.trim();
   }
 
   async generateCoverLetter(
-    cvData: CVData | null, 
-    jobDescription?: string, 
+    cvData: CVData | null,
+    jobDescription?: string,
     companyName?: string
   ): Promise<string> {
     const prompt = `Generate a professional cover letter based on my CV. ${
       jobDescription ? `The job description is: ${jobDescription}` : ''
-    } ${
-      companyName ? `The company is: ${companyName}` : ''
-    }`;
+    } ${companyName ? `The company is: ${companyName}` : ''}`;
 
     return this.generateResponse(prompt, cvData);
   }
 
   async improveSection(
-    cvData: CVData | null, 
-    sectionType: string, 
+    cvData: CVData | null,
+    sectionType: string,
     currentContent: string
   ): Promise<string> {
-    const prompt = `Help me improve my ${sectionType} section. Current content: ${currentContent}. Please provide suggestions for improvement and a rewritten version.`;
-    
-    return this.generateResponse(prompt, cvData);
+    const prompt = `You are an expert resume writer. Rewrite the following ${sectionType} text to make it stronger, more specific and achievement-focused. Keep it truthful, use strong action verbs and include measurable results when possible. Return ONLY the rewritten text ready to paste into a resume. Do not add a preamble, labels, notes or markdown fences.
+
+My current CV for context:
+${this.formatCVData(cvData)}
+
+Current ${sectionType} text to rewrite:
+${currentContent}`;
+
+    const response = await this.makeRequest(prompt);
+    return response.content.trim();
   }
 
   async generateInterviewQuestions(cvData: CVData | null): Promise<string> {
     const prompt = `Based on my CV, generate potential interview questions I might be asked and provide tips on how to answer them effectively.`;
-    
+
     return this.generateResponse(prompt, cvData);
   }
 
   async suggestSkills(cvData: CVData | null): Promise<string> {
     const prompt = `Based on my experience and education, suggest additional skills I should consider adding to my CV to make it more competitive.`;
-    
+
     return this.generateResponse(prompt, cvData);
   }
 }
